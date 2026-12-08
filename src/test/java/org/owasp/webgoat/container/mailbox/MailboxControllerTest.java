@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.owasp.webgoat.container.plugins.LessonTest;
 import org.springframework.http.MediaType;
@@ -54,20 +55,31 @@ class MailboxControllerTest extends LessonTest {
 
   @Test
   public void sendingMailShouldStoreIt() throws Exception {
-    Email email =
-        Email.builder()
-            .contents("This is a test mail")
-            .recipient("test1234@webgoat.org")
-            .sender("hacker@webgoat.org")
-            .title("Click this mail")
-            .time(LocalDateTime.now())
-            .build();
+    MailboxController.EmailRequest email =
+      new MailboxController.EmailRequest(
+        "This is a test mail", "hacker@webgoat.org", "Click this mail", "test1234@webgoat.org");
     this.mockMvc
         .perform(
             post("/mail")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsBytes(email)))
         .andExpect(status().isCreated());
+  }
+
+  @Test
+  public void sendingMailShouldNotAcceptClientSuppliedId() throws Exception {
+    this.mockMvc
+        .perform(
+            post("/mail")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"id\":42,\"contents\":\"mail\",\"sender\":\"sender@webgoat.org\","
+                        + "\"title\":\"subject\",\"recipient\":\"test1234@webgoat.org\"}"))
+        .andExpect(status().isCreated());
+
+    ArgumentCaptor<Email> savedEmail = ArgumentCaptor.forClass(Email.class);
+    Mockito.verify(mailbox, Mockito.atLeastOnce()).save(savedEmail.capture());
+    assertThat(savedEmail.getValue().getId()).isNull();
   }
 
   @Test

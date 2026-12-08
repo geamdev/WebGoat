@@ -61,13 +61,20 @@ public class MailboxController {
 
   @PostMapping("/mail")
   @ResponseStatus(HttpStatus.CREATED)
-  public void sendEmail(@RequestBody Email email) {
-    // time is @JsonIgnore (server-controlled). Stamp the receipt time here: Spring Boot 4 / Jackson
-    // 3 deserializes via the all-args constructor, which bypasses the field's default initializer.
-    email.setTime(LocalDateTime.now());
+  public void sendEmail(@RequestBody EmailRequest request) {
+    Email email =
+        Email.builder()
+            .contents(request.contents())
+            .sender(request.sender())
+            .title(request.title())
+            .recipient(request.recipient())
+            .time(LocalDateTime.now())
+            .build();
     mailboxRepository.save(email);
-    shellEvents.publish(email.getRecipient(), ShellEvent.MAIL);
+    shellEvents.publish(request.recipient(), ShellEvent.MAIL);
   }
+
+  public record EmailRequest(String contents, String sender, String title, String recipient) {}
 
   @DeleteMapping("/mail")
   @ResponseStatus(HttpStatus.ACCEPTED)
