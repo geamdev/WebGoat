@@ -4,6 +4,9 @@
  */
 package org.owasp.webgoat.container.users;
 
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.security.SecureRandom;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -12,6 +15,8 @@ import org.owasp.webgoat.container.session.Course;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/service/admin")
 @AllArgsConstructor
+@Validated
 @EnableMethodSecurity
 public class AdminController {
 
@@ -158,7 +164,8 @@ public class AdminController {
    */
   @PostMapping("/users/{username}/reset-password")
   @PreAuthorize("hasAuthority('WEBGOAT_ADMIN')")
-  public ResponseEntity<PasswordResetResponse> resetPassword(@PathVariable String username) {
+  public ResponseEntity<PasswordResetResponse> resetPassword(
+      @PathVariable @Size(min = 6, max = 45) @Pattern(regexp = "[a-z0-9-]*") String username) {
     String tempPassword = generateTemporaryPassword();
     try {
       userService.resetPassword(username, tempPassword);
@@ -166,6 +173,11 @@ public class AdminController {
       return ResponseEntity.notFound().build();
     }
     return ResponseEntity.ok(new PasswordResetResponse(username, tempPassword));
+  }
+
+  @ExceptionHandler(ConstraintViolationException.class)
+  public ResponseEntity<Void> handleConstraintViolation() {
+    return ResponseEntity.badRequest().build();
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
